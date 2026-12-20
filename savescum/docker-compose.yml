@@ -1,0 +1,258 @@
+name: orioledb-streaming-eval
+
+services:
+  oriole1:
+    build:
+      context: ./oriole-primary
+      dockerfile: Dockerfile
+    environment:
+      PGDATA: /var/lib/postgresql/data/pgdata
+      POSTGRES_USER: postgres
+      POSTGRES_DB: oriole
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_INITDB_ARGS: "--data-checksums --wal-segsize=1 --no-locale --encoding=UTF8"
+    command:
+      - postgres
+      - -c
+      - listen_addresses=*
+      - -c
+      - shared_preload_libraries=orioledb
+      - -c
+      - default_table_access_method=orioledb
+      - -c
+      - wal_level=replica
+      - -c
+      - max_wal_senders=6
+      - -c
+      - max_replication_slots=4
+      - -c
+      - wal_keep_size=16MB
+      - -c
+      - min_wal_size=4MB
+      - -c
+      - max_wal_size=24MB
+      - -c
+      - checkpoint_timeout=30s
+      - -c
+      - shared_buffers=24MB
+      - -c
+      - work_mem=2MB
+      - -c
+      - max_connections=40
+      - -c
+      - max_worker_processes=8
+      - -c
+      - orioledb.main_buffers=32MB
+      - -c
+      - orioledb.free_tree_buffers=8MB
+      - -c
+      - orioledb.catalog_buffers=8MB
+      - -c
+      - orioledb.undo_buffers=16MB
+      - -c
+      - orioledb.xid_buffers=8MB
+      - -c
+      - orioledb.recovery_pool_size=2
+      - -c
+      - orioledb.recovery_idx_pool_size=1
+      - -c
+      - orioledb.recovery_queue_size=512kB
+      - -c
+      - orioledb.use_sparse_files=on
+      - -c
+      - fsync=on
+      - -c
+      - full_page_writes=on
+      - -c
+      - wal_sync_method=fdatasync
+      - -c
+      - synchronous_commit=on
+      - -c
+      - wal_sender_timeout=3s
+      - -c
+      - tcp_keepalives_idle=2
+      - -c
+      - tcp_keepalives_interval=1
+      - -c
+      - tcp_keepalives_count=2
+      - -c
+      - log_min_messages=warning
+    ports:
+      - "5432"
+    networks:
+      default:
+        aliases:
+          - oriole
+    volumes:
+      - oriole1_data:/var/lib/postgresql/data
+    deploy:
+      resources:
+        limits:
+          memory: 448M
+          cpus: "0.75"
+          pids: 256
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d oriole"]
+      interval: 250ms
+      timeout: 2s
+      retries: 120
+    labels:
+      savescum.faults.assert_graceful_shutdown: "true"
+      savescum.faults.graceful_stop_signal: "SIGINT"
+      savescum.oracles.log_patterns: "runtime"
+      savescum.oracles.log_pattern.custom: "PANIC:,corrupted undo,Assertion,SIGSEGV,invalid page"
+      savescum.resources: "true"
+      savescum.resources.interval_ms: "500"
+      savescum.resources.max_fd_growth: "192"
+      savescum.resources.max_thread_growth: "64"
+      savescum.resources.max_rss_growth_mib: "160"
+
+  oriole2:
+    build:
+      context: ./oriole-replica
+      dockerfile: Dockerfile
+    environment:
+      PGDATA: /var/lib/postgresql/data/pgdata
+    command:
+      - -c
+      - listen_addresses=*
+      - -c
+      - shared_preload_libraries=orioledb
+      - -c
+      - default_table_access_method=orioledb
+      - -c
+      - hot_standby=on
+      - -c
+      - hot_standby_feedback=on
+      - -c
+      - wal_receiver_timeout=3s
+      - -c
+      - wal_retrieve_retry_interval=250ms
+      - -c
+      - max_standby_streaming_delay=5s
+      - -c
+      - shared_buffers=24MB
+      - -c
+      - work_mem=2MB
+      - -c
+      - max_connections=40
+      - -c
+      - max_worker_processes=8
+      - -c
+      - orioledb.main_buffers=32MB
+      - -c
+      - orioledb.free_tree_buffers=8MB
+      - -c
+      - orioledb.catalog_buffers=8MB
+      - -c
+      - orioledb.undo_buffers=16MB
+      - -c
+      - orioledb.xid_buffers=8MB
+      - -c
+      - orioledb.recovery_pool_size=2
+      - -c
+      - orioledb.recovery_idx_pool_size=1
+      - -c
+      - orioledb.recovery_queue_size=512kB
+      - -c
+      - orioledb.use_sparse_files=on
+      - -c
+      - fsync=on
+      - -c
+      - full_page_writes=on
+      - -c
+      - wal_sync_method=fdatasync
+      - -c
+      - min_wal_size=4MB
+      - -c
+      - max_wal_size=24MB
+      - -c
+      - checkpoint_timeout=30s
+      - -c
+      - log_min_messages=warning
+    depends_on:
+      oriole1:
+        condition: service_healthy
+    ports:
+      - "5432"
+    networks:
+      default:
+        aliases:
+          - oriole
+    volumes:
+      - oriole2_data:/var/lib/postgresql/data
+    deploy:
+      resources:
+        limits:
+          memory: 448M
+          cpus: "0.75"
+          pids: 256
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d oriole"]
+      interval: 250ms
+      timeout: 2s
+      retries: 120
+    labels:
+      savescum.faults.assert_graceful_shutdown: "true"
+      savescum.faults.graceful_stop_signal: "SIGINT"
+      savescum.oracles.log_patterns: "runtime"
+      savescum.oracles.log_pattern.custom: "PANIC:,corrupted undo,Assertion,SIGSEGV,invalid page"
+      savescum.resources: "true"
+      savescum.resources.interval_ms: "500"
+      savescum.resources.max_fd_growth: "192"
+      savescum.resources.max_thread_growth: "64"
+      savescum.resources.max_rss_growth_mib: "160"
+
+  driver:
+    build:
+      context: ./driver
+      dockerfile: Dockerfile
+    environment:
+      ORIOLE_PRIMARY_HOST: "oriole1"
+      ORIOLE_REPLICA_HOST: "oriole2"
+      ORIOLE_USER: "postgres"
+      ORIOLE_DATABASE: "oriole"
+    depends_on:
+      oriole1:
+        condition: service_healthy
+      oriole2:
+        condition: service_healthy
+    networks:
+      - default
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: "0.5"
+          pids: 128
+    labels:
+      savescum.role: driver
+      savescum.setup_complete: manual
+      savescum.faults.target: "false"
+      savescum.faults.swarm: "true"
+      savescum.faults.power_loss_mode: "mixed"
+      savescum.faults.power_loss_volume_mib: "128"
+      savescum.faults.power_loss_sync_on_setup_complete: "true"
+      savescum.faults.fail_stop_policy: "restart"
+      savescum.faults.initial_delay_ms: "300"
+      savescum.faults.min_interval_ms: "500"
+      savescum.faults.max_interval_ms: "1500"
+      savescum.faults.restart_delay_ms: "250"
+      savescum.faults.sigterm_grace_ms: "5000"
+      savescum.faults.clock_jump_min_ms: "100"
+      savescum.faults.clock_jump_max_ms: "500"
+      savescum.faults.clock_skew_min_ms: "50"
+      savescum.faults.clock_skew_max_ms: "300"
+      savescum.faults.max_concurrent_net_faults: "2"
+      savescum.oracles.log_patterns: "js"
+
+networks:
+  default: {}
+
+volumes:
+  oriole1_data:
+    labels:
+      savescum.volume_mib: "128"
+  oriole2_data:
+    labels:
+      savescum.volume_mib: "128"
