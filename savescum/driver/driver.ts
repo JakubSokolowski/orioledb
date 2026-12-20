@@ -483,7 +483,6 @@ async function executeEllePlan(
   if (res.ok) {
     if (res.value === "ok") {
       state.elle.recordOk(ops, { id: txId, client: clientTag, node: PRIMARY_HOST });
-      sdk.txRecord(`t${txId}`, "ok", toTxOps(ops));
       state.elleCommittedCount += 1;
       sdk.reachable("elle_tx_committed");
       sdk.maximize("elle_committed_txns", state.elleCommittedCount);
@@ -492,7 +491,6 @@ async function executeEllePlan(
       return "ok";
     }
     state.elle.recordAborted(ops, { id: txId, client: clientTag, node: PRIMARY_HOST });
-    sdk.txRecord(`t${txId}`, "fail", toTxOps(ops));
     sdk.explore("elle_outcome", "explicit_rollback");
     return "aborted";
   }
@@ -509,14 +507,12 @@ async function executeEllePlan(
   if (commitSent) {
     // Rule 1: COMMIT was sent and response was lost/reset/timed out -> indeterminate.
     state.elle.recordIndeterminate(ops, { id: txId, client: clientTag, node: PRIMARY_HOST });
-    sdk.txRecord(`t${txId}`, "info", toTxOps(ops));
     sdk.explore("elle_outcome", "indeterminate");
     return "indeterminate";
   }
 
   // Error strictly before COMMIT was sent: Postgres rolls back uncommitted transactions.
   state.elle.recordAborted(ops, { id: txId, client: clientTag, node: PRIMARY_HOST });
-  sdk.txRecord(`t${txId}`, "fail", toTxOps(ops));
   sdk.explore("elle_outcome", res.transient ? "aborted_transient" : "aborted_error");
   return "aborted";
 }
