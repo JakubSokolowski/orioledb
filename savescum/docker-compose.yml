@@ -99,9 +99,8 @@ services:
     labels:
       savescum.faults.assert_graceful_shutdown: "true"
       savescum.faults.graceful_stop_signal: "SIGINT"
-      savescum.oracles.log_patterns: "postgres,runtime"
-      savescum.oracles.log_pattern.custom: "corrupted undo||Assertion||SIGSEGV||invalid page"
-      savescum.oracles.log_ignore: "invalid record length at "
+      savescum.oracles.log_patterns: "runtime"
+      savescum.oracles.log_pattern.custom: "corrupted undo||Assertion||TRAP:||SIGSEGV||invalid page||checksum failure"
       savescum.resources: "true"
       savescum.resources.interval_ms: "500"
       savescum.resources.max_fd_growth: "192"
@@ -196,9 +195,8 @@ services:
     labels:
       savescum.faults.assert_graceful_shutdown: "true"
       savescum.faults.graceful_stop_signal: "SIGINT"
-      savescum.oracles.log_patterns: "postgres,runtime"
-      savescum.oracles.log_pattern.custom: "corrupted undo||Assertion||SIGSEGV||invalid page"
-      savescum.oracles.log_ignore: "invalid record length at "
+      savescum.oracles.log_patterns: "runtime"
+      savescum.oracles.log_pattern.custom: "corrupted undo||Assertion||TRAP:||SIGSEGV||invalid page||checksum failure"
       savescum.resources: "true"
       savescum.resources.interval_ms: "500"
       savescum.resources.max_fd_growth: "192"
